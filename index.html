@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prime Date Indexer</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; font-weight: bold; }
+        input, textarea { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { padding: 0.5rem 1rem; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .date-list { margin-top: 2rem; }
+        .date-item { padding: 0.5rem; border-bottom: 1px solid #eee; }
+        .today { background: #fff3cd; border: 2px solid #ffeeba; font-weight: bold; }
+        .next-prime { border-left: 5px solid #007bff; background: #e7f3ff; }
+        .history { margin-top: 1rem; padding: 1rem; background: #f8f9fa; border: 1px solid #ddd; }
+        .history-item-container { display: inline-flex; align-items: center; margin-right: 1.5rem; background: white; padding: 0.2rem 0.5rem; border: 1px solid #eee; border-radius: 4px; }
+        .history-item { cursor: pointer; color: #007bff; text-decoration: underline; }
+        .delete-btn { color: #dc3545; cursor: pointer; margin-left: 0.5rem; font-weight: bold; text-decoration: none; border: none; background: none; padding: 0; }
+        .delete-btn:hover { color: #a71d2a; }
+    </style>
+</head>
+<body>
+    <h1 id="displayTitle">Prime Date Indexer</h1>
+    <p id="displayDesc"></p>
+
+    <div class="form-group">
+        <label>Title</label>
+        <input type="text" id="title" placeholder="Project Title">
+    </div>
+    <div class="form-group">
+        <label>Description</label>
+        <textarea id="description" rows="2" placeholder="Project Description"></textarea>
+    </div>
+    <div class="form-group">
+        <label>Start Date</label>
+        <input type="date" id="startDate">
+    </div>
+    <div class="form-group">
+        <label>Number of Years</label>
+        <input type="number" id="years" min="1" max="10" value="1">
+    </div>
+    <button onclick="saveAndGenerate()">Save & Generate</button>
+
+    <div id="history" class="history">
+        <strong>Saved Items:</strong>
+        <div id="history-list"></div>
+    </div>
+
+    <div id="output" class="date-list"></div>
+
+    <script>
+        const STORAGE_KEY = 'prime_date_app_data';
+
+        function getItems() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (!saved) return [];
+            const data = JSON.parse(saved);
+            return Array.isArray(data) ? data : [data];
+        }
+
+        function isPrime(n) {
+            if (n < 2) return false;
+            for (let i = 2; i <= Math.sqrt(n); i++) {
+                if (n % i === 0) return false;
+            }
+            return true;
+        }
+
+        function getPrimes(max) {
+            const primes = [];
+            for (let i = 2; i <= max; i++) {
+                if (isPrime(i)) primes.push(i);
+            }
+            return primes;
+        }
+
+        function saveAndGenerate() {
+            const data = {
+                id: Date.now(),
+                title: document.getElementById('title').value || 'Untitled',
+                description: document.getElementById('description').value,
+                startDate: document.getElementById('startDate').value,
+                years: parseInt(document.getElementById('years').value) || 1
+            };
+            
+            let items = getItems();
+            items.push(data);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            
+            render(data);
+            updateHistory(items);
+        }
+
+        function loadItem(id) {
+            const items = getItems();
+            const data = items.find(item => item.id === id);
+            if (data) {
+                document.getElementById('title').value = data.title;
+                document.getElementById('description').value = data.description;
+                document.getElementById('startDate').value = data.startDate;
+                document.getElementById('years').value = data.years;
+                render(data);
+            }
+        }
+
+        function deleteItem(event, id) {
+            event.stopPropagation();
+            if (!confirm('Delete this item?')) return;
+            const items = getItems().filter(item => item.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            updateHistory(items);
+            if (items.length === 0) {
+                document.getElementById('output').innerHTML = '';
+            }
+        }
+
+        function updateHistory(items) {
+            const list = document.getElementById('history-list');
+            list.innerHTML = '';
+            const itemsArray = Array.isArray(items) ? items : [items];
+            itemsArray.forEach(item => {
+                if (!item.title) return;
+                
+                const container = document.createElement('div');
+                container.className = 'history-item-container';
+
+                const span = document.createElement('span');
+                span.className = 'history-item';
+                span.innerText = item.title;
+                span.onclick = () => loadItem(item.id);
+                
+                const delBtn = document.createElement('button');
+                delBtn.className = 'delete-btn';
+                delBtn.innerHTML = '&times;';
+                delBtn.title = 'Delete';
+                delBtn.onclick = (e) => deleteItem(e, item.id);
+
+                container.appendChild(span);
+                container.appendChild(delBtn);
+                list.appendChild(container);
+            });
+        }
+
+        function render(data) {
+            if (!data.startDate) return;
+
+            document.getElementById('displayTitle').innerText = data.title || 'Prime Date Indexer';
+            document.getElementById('displayDesc').innerText = data.description || '';
+
+            const start = new Date(data.startDate);
+            const end = new Date(start);
+            end.setFullYear(start.getFullYear() + data.years);
+            
+            const diffDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+            const primes = getPrimes(diffDays);
+            
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const container = document.getElementById('output');
+            container.innerHTML = '<h2>Generated Dates</h2>';
+
+            let nextPrimeFound = false;
+            primes.forEach(p => {
+                const d = new Date(start);
+                d.setDate(d.getDate() + p);
+                d.setHours(0,0,0,0);
+                
+                const div = document.createElement('div');
+                div.className = 'date-item';
+                
+                const isToday = d.getTime() === today.getTime();
+                const isFuture = d.getTime() > today.getTime();
+
+                if (isToday) {
+                    div.classList.add('today');
+                    div.innerText = `Prime ${p}: ${d.toDateString()} (TODAY)`;
+                } else {
+                    div.innerText = `Prime ${p}: ${d.toDateString()}`;
+                }
+
+                if (!nextPrimeFound && (isToday || isFuture)) {
+                    div.classList.add('next-prime');
+                    if (!isToday) div.innerText += " (NEXT)";
+                    nextPrimeFound = true;
+                    setTimeout(() => div.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+                }
+                
+                container.appendChild(div);
+            });
+        }
+
+        window.onload = () => {
+            const items = getItems();
+            if (items.length > 0) {
+                updateHistory(items);
+                const lastItem = items[items.length - 1];
+                loadItem(lastItem.id);
+            }
+        };
+    </script>
+</body>
+</html>
