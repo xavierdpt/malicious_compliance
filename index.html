@@ -194,7 +194,20 @@
         }
 
         window.onload = () => {
-            const items = getItems();
+            let items = getItems();
+            const defaultTitle = "Cache clim";
+            if (!items.some(item => item.title === defaultTitle)) {
+                const defaultItem = {
+                    id: Date.now(),
+                    title: defaultTitle,
+                    description: "",
+                    startDate: "2025-06-28",
+                    years: 10
+                };
+                items.push(defaultItem);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            }
+            
             if (items.length > 0) {
                 updateHistory(items);
                 const lastItem = items[items.length - 1];
